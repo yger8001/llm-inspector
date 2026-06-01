@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>LLM Inspector</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background:#1e1e1e;color:#ccc;font-family:'Segoe UI','SF Pro',system-ui,sans-serif;
+  font-size:11px;overflow:hidden;height:100vh;
+  display:flex;align-items:center;
+  -webkit-app-region:drag;user-select:none;
+}
+#bar{
+  display:flex;align-items:center;gap:0;width:100%;height:36px;
+  background:linear-gradient(180deg,#2d2d2d,#252525);
+  border-bottom:1px solid #3c3c3c;padding:0 12px;
+}
+.sep{width:1px;height:20px;background:#3c3c3c;margin:0 10px}
+.item{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.item .icon{font-size:14px;line-height:1}
+.item .val{color:#e0e0e0;font-weight:600;font-variant-numeric:tabular-nums}
+.item .lbl{color:#888;font-size:10px}
+.green{color:#4ec9b0}.blue{color:#569cd6}.yellow{color:#dcdcaa}.orange{color:#ce9178}.red{color:#f44747}
+
+#bar-g{flex:1;display:flex;align-items:center;gap:6px;min-width:0}
+#bar-outer{flex:1;background:#3c3c3c;border-radius:3px;height:6px;overflow:hidden;max-width:160px}
+#bar-inner{height:100%;border-radius:3px;background:#0e639c;transition:width 2s ease}
+
+.model{color:#888;font-size:10px;margin-left:auto;max-width:140px;overflow:hidden;text-overflow:ellipsis}
+
+/* Pin button — glow style */
+#pin-btn{background:none;border:1px solid #555;color:#aaa;cursor:pointer;font-size:14px;padding:2px 6px;line-height:1;border-radius:4px;transition:all .25s;position:relative}
+#pin-btn:hover{color:#fff;background:#3c3c3c;border-color:#888}
+#pin-btn.active{color:#ffd700;background:#2a2a1a;border-color:#ffd700;box-shadow:0 0 10px rgba(255,215,0,0.6),0 0 20px rgba(255,215,0,0.2),inset 0 0 6px rgba(255,215,0,0.2);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{
+  0%,100%{box-shadow:0 0 10px rgba(255,215,0,0.6),0 0 20px rgba(255,215,0,0.2)}
+  50%{box-shadow:0 0 16px rgba(255,215,0,0.8),0 0 30px rgba(255,215,0,0.35)}
+}
+
+#status-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+#status-dot.online{background:#4ec9b0;box-shadow:0 0 4px #4ec9b0}
+#status-dot.offline{background:#f44747}
+</style>
+</head>
+<body>
+<div id="bar">
+  <div id="status-dot" class="offline" title="Ollama"></div>
+  <div class="sep"></div>
+
+  <div class="item">
+    <span class="val blue" id="t-in">--</span>
+    <span class="lbl">in</span>
+  </div>
+  <div class="item">
+    <span class="val yellow" id="t-out">--</span>
+    <span class="lbl">out</span>
+  </div>
+  <div class="item">
+    <span class="val green" id="t-total">--</span>
+    <span class="lbl">tot</span>
+  </div>
+  <div class="sep"></div>
+
+  <div class="item">
+    <span class="val orange" id="tps">--</span>
+    <span class="lbl">tok/s</span>
+  </div>
+  <div class="sep"></div>
+
+  <div class="item">
+    <span class="val red" id="cost">--</span>
+    <span class="lbl">$</span>
+  </div>
+  <div class="sep"></div>
+
+  <div id="bar-g" style="display:none">
+    <span class="lbl" id="task-name"></span>
+    <div id="bar-outer"><div id="bar-inner" style="width:0%"></div></div>
+    <span class="val" id="pg" style="min-width:36px"></span>
+  </div>
+
+  <button class="btn" id="pin-btn" onclick="togglePin()" title="Pin on top of VSCode">&#128205;</button>
+  <span class="model" id="model-name">--</span>
+  <span class="model" id="uptime" style="margin-left:4px"></span>
+</div>
+
+<script>
+const DATA = 'llm_inspector_data.json';
+const CONFIG = 'inspector_config.json';
+let config = {};
+
+// ── Pin state (persisted) ──
+let pinned = localStorage.getItem('inspector_pinned') === 'true';
+const pinBtn = document.getElementById('pin-btn');
+
+function applyPinUI() {
+  pinBtn.className = pinned ? 'btn active' : 'btn';
+}
+
+async function togglePin() {
+  pinned = !pinned;
+  localStorage.setItem('inspector_pinned', pinned);
+  applyPinUI();
+  const api = pinned ? '/api/pin' : '/api/unpin';
+  try { await fetch(api, { method: 'POST' }); } catch(e) {}
+}
+
+// Restore pin state on load (re-apply topmost)
+if (pinned) {
+  applyPinUI();
+  fetch('/api/pin', { method: 'POST' }).catch(() => {});
+}
+
+// ── Data refresh (polling, no page reload) ──
+async function refresh() {
+  try{ config = await fetch(CONFIG+'?'+Date.now()).then(r=>r.json()); }catch(e){}
+
+  try{
+    let tr = await fetch(DATA+'?'+Date.now()).then(r=>r.json());
+    let fmt = n => n>=1e6 ? (n/1e6).toFixed(1)+'M' : n>=1e3 ? (n/1e3).toFixed(1)+'K' : String(n);
+
+    document.getElementById('t-in').textContent    = fmt(tr.total_input||0);
+    document.getElementById('t-out').textContent   = fmt(tr.total_output||0);
+    document.getElementById('t-total').textContent = fmt(tr.total_tokens||0);
+    document.getElementById('tps').textContent     = tr.avg_tps||'--';
+    document.getElementById('model-name').textContent = tr.model||'--';
+
+    let uptime = tr.uptime_min||0;
+    document.getElementById('uptime').textContent = uptime>=60
+      ? Math.floor(uptime/60)+'h'+Math.round(uptime%60)+'m'
+      : Math.round(uptime)+'m';
+
+    document.getElementById('status-dot').className = tr.error ? 'offline' : 'online';
+
+    let pricing = (config.pricing||{})[tr.model] || config.pricing?.default || {input:0, output:0};
+    let costIn  = (tr.total_input||0)/1e6*(pricing.input||0);
+    let costOut = (tr.total_output||0)/1e6*(pricing.output||0);
+    document.getElementById('cost').textContent = (costIn+costOut)>0 ? (costIn+costOut).toFixed(2) : '0';
+
+  }catch(e){
+    document.getElementById('status-dot').className = 'offline';
+  }
+
+  // Task progress
+  try{
+    let tp = await fetch('task_progress.json?'+Date.now()).then(r=>r.json());
+    let pct = Math.round(100*(tp.current||tp.done||0)/(tp.total||1));
+    document.getElementById('bar-g').style.display = 'flex';
+    document.getElementById('bar-inner').style.width = pct+'%';
+    document.getElementById('pg').textContent = pct+'%';
+    document.getElementById('task-name').textContent = tp.name||'task';
+  }catch(e){
+    document.getElementById('bar-g').style.display = 'none';
+  }
+}
+
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>

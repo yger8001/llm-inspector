@@ -1,0 +1,35 @@
+﻿{
+    "_comment":  "LLM Inspector configuration 鈥?edit to match your setup",
+    "proxy_port":  11436,
+    "ollama_port":  11434,
+    "http_port":  8766,
+    "refresh_interval_s":  3,
+    "pricing":  {
+                    "_comment":  "USD per 1M tokens. Local models = 0. Add your API model pricing here.",
+                    "default":  {
+                                    "input":  0,
+                                    "output":  0
+                                },
+                    "gpt-4o":  {
+                                   "input":  2.50,
+                                   "output":  10.00
+                               },
+                    "gpt-4o-mini":  {
+                                        "input":  0.15,
+                                        "output":  0.60
+                                    },
+                    "claude-sonnet-4-6":  {
+                                              "input":  3.00,
+                                              "output":  15.00
+                                          },
+                    "claude-opus-4-7":  {
+                                            "input":  15.00,
+                                            "output":  75.00
+                                        }
+                },
+    "task_progress":  {
+                          "_comment":  "Point to your task\u0027s progress JSON file. Format: {\"current\": N, \"total\": M, \"name\": \"...\"}",
+                          "enabled":  true,
+                          "file":  "task_progress.json"
+                      }
+}

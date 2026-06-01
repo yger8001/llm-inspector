@@ -1,0 +1,30 @@
+# Runtime data (generated locally)
+llm_inspector_data.json
+task_progress.json
+.inspector_state.json
+*.log
+
+# Python cache
+__pycache__/
+*.pyc
+
+# IDE / OS
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Temp / debug files from PDF extraction (not part of inspector)
+temp_*/
+debug_*.py
+test_*.py
+batch_extract.py
+batch_qwen3vl.py
+extract_text.py
+read_image.py
+generate_summary.py
+dashboard.html
+extracted_shots.json
+qwen3vl_*.json
+progress.json
+token_usage.json
+summary_100_shots.md
