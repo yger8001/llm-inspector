@@ -22,6 +22,101 @@ LLM Inspector puts a slim (36px) always-on-top toolbar above your editor or term
 
 No API key needed. Works entirely locally with Ollama.
 
+## Usage Guide
+
+### Your Script
+
+Once the inspector is running, change your Ollama endpoint from port `11434` to `11436`:
+
+```python
+# Before
+url = "http://localhost:11434/api/generate"
+
+# After — tokens are automatically counted
+url = "http://localhost:11436/api/generate"
+```
+
+That's it. The proxy transparently forwards all requests and extracts token counts from Ollama's responses. Every Ollama feature (streaming, chat, embeddings, vision) works unchanged.
+
+### Toolbar Window
+
+- **Pin (📌)** — click to pin on top of all windows. Glows gold when active.
+- **Close (✕)** — red button on the far right. Also: right-click anywhere → Close.
+- **Drag** — grab any text or empty area to move the toolbar.
+- **Status dot** — green = Ollama online, red = offline/error.
+
+### Task Progress
+
+Write a JSON file to display a progress bar on the toolbar:
+
+```python
+import json
+
+# In your batch processing loop:
+with open("task_progress.json", "w") as f:
+    json.dump({"current": 150, "total": 218, "name": "OCR Batch"}, f)
+```
+
+Delete the file to hide the progress bar.
+
+### Cost Tracking
+
+Edit `inspector_config.json` to add pricing for your models:
+
+```json
+{
+  "pricing": {
+    "default": {"input": 0, "output": 0},
+    "gpt-4o": {"input": 2.50, "output": 10.00}
+  }
+}
+```
+
+Local models (Ollama) cost $0 by default. API model pricing is in USD per 1M tokens.
+
+### Manual Start
+
+```bash
+# Windows
+powershell -ExecutionPolicy Bypass -File startup_inspector.ps1
+
+# macOS / Linux
+bash startup_inspector.sh
+```
+
+### Auto-Start with Claude Code
+
+Add this to `~/.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [{
+      "matcher": "",
+      "hooks": [{
+        "type": "command",
+        "command": "powershell -ExecutionPolicy Bypass -File \"/path/to/startup_inspector.ps1\"",
+        "shell": "powershell",
+        "async": true,
+        "timeout": 30
+      }]
+    }]
+  }
+}
+```
+
+For macOS/Linux, change `shell` to `"bash"` and point to `startup_inspector.sh`.
+
+### Stop
+
+Close the toolbar window (✕), then:
+
+```bash
+# Kill all inspector services
+pkill -f llm_inspector   # macOS/Linux
+taskkill /f /im python.exe /fi "WINDOWTITLE eq LLM Inspector"  # Windows
+```
+
 ## Architecture
 
 ```
